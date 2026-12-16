@@ -3127,6 +3127,7 @@ function gameDetail(g){
     <button class="btn primary xl" onclick="startGame('${g.id}')">${live?'🔴 Continuar juego en vivo':'▶ Iniciar juego'}</button>
     <button class="btn" onclick="openResult('${g.id}')">${g.status==='jugado'?'✏️ Corregir resultado':'🏁 Registrar resultado manual'}</button>
     <button class="btn" onclick="editGame('${g.id}')">Editar</button>
+    ${g.status==='jugado'?`<button class="btn gold" onclick="presentWinner('${g.id}')">🏆 Anunciar ganador</button>`:''}
   </div>
   ${g.status==='jugado'?`<div class="card glass-ok" style="margin-bottom:10px"><b>Resultado</b>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${res.map(r=>`<span class="chip" style="--c:${r.t.color}">${esc(r.t.name)} ${sign(r.p)}</span>`).join('')}</div>
@@ -3308,6 +3309,7 @@ function saveResult(gid){
     S.live=null;if(document.fullscreenElement)document.exitFullscreen?.();
   }
   save();closeModal();selGame=gid;if(tab==='live')tab='juegos';render();toast('Resultado guardado ✔');
+  if(S.settings.announceWinner!==false&&gameWinners(gid).length){if(busy||remoteBusy)toast('La voz está ocupada: anuncia al ganador desde el juego');else setTimeout(()=>presentWinner(gid),500)}
 }
 
 /* =====================================================
@@ -4196,6 +4198,49 @@ async function runLeaders(){
   }catch(e){if(!(e instanceof Abort))console.error(e)}finally{stopD(1);end(tok)}
 }
 
+/* ---- Anunciar al ganador de un juego ---- */
+function gameWinners(gid){
+  const E=S.entries.filter(e=>e.gameId===gid);if(!E.length)return[];
+  let w=E.filter(e=>e.pos===1);
+  if(!w.length){const mx=Math.max(...E.map(e=>e.points));w=E.filter(e=>e.points===mx)}
+  return [...new Set(w.map(e=>e.teamId))].map(team).filter(Boolean);
+}
+function winnerName(t){return S.settings.groupsRevealed&&t.nick?t.nick:'Equipo '+t.name}
+function presentWinner(gid){
+  const g=game(gid);if(!g||!gameWinners(gid).length){toast('Este juego aún no tiene ganador');return}
+  if(remote('presentWinner',[gid]))return;
+  if(openStage('Ganador',`<button class="btn dark" onclick="runWinner('${gid}')">↺ Repetir</button>`))runWinner(gid);
+}
+async function runWinner(gid){
+  const tok=await begin();if(tok==null)return;let stopD=()=>{},stopH=()=>{};
+  try{
+    const g=game(gid),W=gameWinners(gid);
+    resetStage();stopD=drone();
+    stageCard(`<div class="who">🏁 Juego terminado</div><div class="team" style="font-size:clamp(40px,6vw,76px)">${esc(g.name)}</div>`);
+    await wait(1800,tok);
+    stEl().classList.remove('revealed');vizColor=DEFAULT_VIZ;stq('#result').classList.add('hidden');
+    stopD(.5);stopH=heartbeat();
+    await line('m6','Y el ganador es...',1600,tok);await wait(900,tok);stopH();
+    sShofar(1.8,.55);await wait(1700,tok);
+    if(W.length===1){
+      const t=W[0];const pts=S.entries.filter(e=>e.gameId===gid&&e.teamId===t.id).reduce((a,e)=>a+e.points,0);
+      sBoom(1);playSignature(t,6);burst(t.color);shake(700);
+      stageCard(`<div class="who">🏆 Ganador · ${esc(g.name)}</div><div class="team" style="font-size:clamp(56px,8vw,110px)">${esc(winnerName(t))}</div>
+        ${S.settings.groupsRevealed&&t.nick?`<div class="lead" style="font-size:24px;font-weight:800;color:${t.color}">Equipo ${esc(t.name)}</div>`:''}
+        <div class="lead" style="font-size:22px">+${pts} puntos</div>`,t.color);
+      await wait(300,tok);
+      const d=playNarr(S.settings.groupsRevealed&&t.nick?'gn_'+t.id:'t_'+nkey(t.name))||playNarr('t_'+nkey(t.name));
+      await wait(Math.max(4500,d+3500),tok);
+    }else{
+      sBoom(1);W.forEach(t=>burst(t.color));shake(700);playNarr('mk_tie');
+      stageCard(`<div class="who">🏆 Empate en ${esc(g.name)}</div><div class="podium">${W.map(t=>`<div class="pod" style="--c:${t.color}"><b>1º</b><span>${esc(winnerName(t))}</span></div>`).join('')}</div>`,W[0].color);
+      await wait(1600,tok);
+      for(const t of W){const d=playNarr(S.settings.groupsRevealed&&t.nick?'gn_'+t.id:'t_'+nkey(t.name));playSignature(t,2.5);await wait(Math.max(1800,d+500),tok)}
+      await wait(2500,tok);
+    }
+  }catch(e){if(!(e instanceof Abort))console.error(e)}finally{stopD(1);stopH();end(tok)}
+}
+
 /* ---- Mensajes de voz ---- */
 const VOICE_MSGS=[['m1','Y ahora... con ustedes... nuestros jurados.'],['m2','Que comience... el juego.'],['m3','¡Se acabó el tiempo!'],['m4','Silencio... por favor.'],['m5','¡Un fuerte aplauso!'],['m6','Y el ganador es...'],['m7','Prepárense... lo mejor está por venir.'],["m8", "Bienvenidos... a Erupción."],["m9", "Es hora de comer. ¡Todos al comedor!"],["m10", "Por favor... todos reúnanse en el salón principal."],["m11", "¡Cinco minutos! Prepárense."],["m12", "Silencio... es momento de escuchar la Palabra."],["m13", "Que el fuego de Dios... encienda tu corazón."],["m14", "¡Ese equipo... sí sabe cómo celebrar!"],["m15", "Respiren profundo... lo que viene... será épico."],["m16", "Es tiempo de alabar... ¡pónganse de pie!"],["m17", "¡Que suene esa porra!"],["m18", "Recuerden... ningún equipo gana solo."],["m19", "Buenas noches, campistas... mañana... el fuego continúa."],["m20", "¡Buenos días, Erupción! ¡Arriba ese ánimo!"],["m21", "Cuidado... alguien está a punto de hacer erupción."],["m22", "El que persevere hasta el fin... será salvo."],["m23", "¡Tiempo de juego! Todos al campo."],["m24", "Un aplauso... para nuestros confidentes."],["m25", "Y el punto... es para..."],["m26", "¡Increíble! ¡Qué jugada!"],["m27", "Esto... aún no ha terminado."]];
 function customMsgs(){return Object.keys(NARR_B64).filter(k=>k.startsWith('u_')).map(k=>[k,(NARR_TXT[k]||k)])}
@@ -4241,6 +4286,7 @@ function renderVoz(){
      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" onclick="openExternal()">📺 Abrir / traer la pantalla externa</button>
        <span class="tag ${extOn()?'done':''}">${extOn()?(extActive?'Conectada y encendida':'Conectada: toca la ventana para encenderla'):'Sin conectar'}</span></div>
      <label style="display:block;margin-top:12px;font-size:14px"><input type="checkbox" ${S.settings.lifeText!==false?'checked':''} onchange="S.settings.lifeText=this.checked;save()"> En reposo, la esfera dice frases al azar en pantalla</label>
+     <label style="display:block;margin-top:6px;font-size:14px"><input type="checkbox" ${S.settings.announceWinner!==false?'checked':''} onchange="S.settings.announceWinner=this.checked;save()"> Al guardar el resultado de un juego, el orbe anuncia al ganador</label>
      <label style="display:block;margin-top:6px;font-size:14px"><input type="checkbox" ${S.settings.lifeVoice?'checked':''} onchange="S.settings.lifeVoice=this.checked;save()"> …y algunas las dice con la voz grabada</label>
    </div>
    <div class="card"><h3>🗣 Mensajes grabados</h3>
@@ -4349,7 +4395,7 @@ function displayHandle(m){
   if(m.k==='state'){if(m.state)S=m.state;return}
   if(m.k!=='cmd')return;
   if(m.state){S=m.state;$('.stage-head')&&(stq('.stage-head').textContent=S.campName)}
-  const F={revealCamper,overture,presentSounds,presentScores,presentRules,presentGroups,presentLeaders,playMessage,sayText,stopCeremony,previewSig};
+  const F={revealCamper,overture,presentSounds,presentScores,presentRules,presentGroups,presentLeaders,presentWinner,playMessage,sayText,stopCeremony,previewSig};
   const f=F[m.fn];if(!f)return;
   clearTimeout(idleT);f(...(m.args||[]));
 }
@@ -4450,7 +4496,7 @@ function onPhone(m){
   if(m.fn==='stopCeremony'){if($('#ovl')&&!$('#ovl').classList.contains('hidden'))closeStage();else stopCeremony();toast('📱 Detenido desde el teléfono');schedulePush();return}
   // si no hay pantalla externa, la ceremonia se muestra en la pestaña Ceremonia
   if(['randomReveal','revealCamper','overture','presentSounds'].includes(m.fn)&&!extOn()&&!busy&&tab!=='ceremonia')go('ceremonia');
-  const F={randomReveal,revealCamper,overture,presentSounds,presentGroups,presentLeaders,presentScores,presentRules,playMessage,
+  const F={randomReveal,revealCamper,overture,presentSounds,presentGroups,presentLeaders,presentScores,presentRules,playMessage,presentWinner,
     sayText:(t,r)=>{if(!remote('sayText',[t,r||.85]))sayText(t,r||.85)}};
   if(F[m.fn]){F[m.fn](...A);toast('📱 '+(m.label||'Comando del teléfono'))}
   setTimeout(pushPhoneState,700);
@@ -4460,7 +4506,8 @@ function pushPhoneState(){
   netSend({k:'state',d:{camp:S.campName,busy:busy||remoteBusy,ext:extOn(),extActive,cap:lastCap,mode:S.settings.cerMode,
     teams:S.teams.map(t=>({id:t.id,name:t.name,color:t.color,pts:teamTotal(t.id),rev:S.campers.filter(c=>c.teamId===t.id&&c.revealed).length,tot:campersOf(t.id).length})),
     pending:S.campers.filter(c=>!c.revealed).map(c=>({id:c.id,name:c.name})).sort((a,b)=>a.name.localeCompare(b.name)),
-    msgs:[...VOICE_MSGS,...customMsgs()].filter(([k])=>NARR_B64[k])}});
+    msgs:[...VOICE_MSGS,...customMsgs()].filter(([k])=>NARR_B64[k]),
+    lastGame:(()=>{const e=[...S.entries].filter(x=>x.gameId&&game(x.gameId)).sort((a,b)=>b.ts-a.ts)[0];return e?{id:e.gameId,name:game(e.gameId).name}:null})()}});
 }
 function phoneURL(){const q=`/?movil&sala=${room()}`;if(NET.local&&NET.ips.length)return `http://${NET.ips[0]}:${NET.port}${q}`;return location.origin+q}
 function qrSVG(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){return ''}}
@@ -4518,6 +4565,7 @@ function mobRender(){
     <div class="mlist">${st.pending.map(c=>`<button onclick="rc('revealCamper',['${c.id}'],${esc(JSON.stringify(c.name))})">${esc(c.name)}</button>`).join('')||'<p class="muted">¡Todos tienen equipo! 🌋</p>'}</div>`;
   else if(PH.tab==='pre')body=`<div class="mgrid">
     ${[['overture','🌋','Obertura'],['presentSounds','👂','Sonidos de equipos'],['presentGroups','🔥','Presentar grupos'],['presentLeaders','🤝','Confidentes'],['presentScores','🏆','Marcadores'],['presentRules','📜','Sistema de puntos']].map(([f,i,l])=>`<button class="btn mcard" onclick="rc('${f}',[],'${l}')"><span>${i}</span>${l}</button>`).join('')}</div>
+    ${st.lastGame?`<button class="btn gold mbig" onclick="rc('presentWinner',['${st.lastGame.id}'],'Anunciar ganador')">🏆 Anunciar ganador<br><small style="font-size:14px">${esc(st.lastGame.name)}</small></button>`:''}
     <h4>Marcador actual</h4><div class="mteams">${[...st.teams].sort((a,b)=>b.pts-a.pts).map(t=>`<span class="chip" style="--c:${t.color}">${esc(t.name)} · ${t.pts}</span>`).join('')}</div>`;
   else if(PH.tab==='msg')body=`<div class="mlist msg">${st.msgs.map(([k,t])=>`<button onclick="rc('playMessage',['${k}',${esc(JSON.stringify(t))}],'Mensaje')">▶ ${esc(t)}</button>`).join('')}</div>`;
   else body=`<textarea id="mtxt" placeholder="Escribe lo que quieres que diga…" style="min-height:120px"></textarea>
