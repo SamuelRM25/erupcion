@@ -1,0 +1,9 @@
+{
+  "name": "erupcion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App del campamento ERUPCIÓN: puntos, juegos, ceremonia con voz, pantalla externa y control desde el teléfono.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=16" }
+}
