@@ -6,6 +6,15 @@ App web para el campamento ERUPCIÓN: control de puntos y equipos, juegos con ma
 
 Todo está en un solo archivo (`index.html`), sin dependencias ni servidor. **Funciona sin internet**: los datos se guardan en el navegador (`localStorage`) y la versión publicada se instala como app (PWA).
 
+## 📺 Pantalla externa (el asistente)
+
+La esfera puede vivir siempre encendida en el proyector o en una segunda pantalla:
+
+1. En la app, botón **📺 Pantalla externa** (arriba a la derecha).
+2. Se abre una ventana aparte: arrástrala a la pantalla del proyector (en Chrome/Edge con permiso de *gestión de ventanas* se envía sola) y **haz clic en ella** para encender imagen y sonido. `F` o doble clic = pantalla completa.
+3. En reposo, la esfera respira, mira a los lados, lanza ondas, cambia de color y dice frases al azar (se puede desactivar en la pestaña **Voz**).
+4. Todo lo que se lance desde la app principal (ceremonia, presentar marcadores, sistema de puntos, mensajes, texto libre) se muestra y se escucha en esa pantalla. Los resultados se guardan en la app principal.
+
 ## Estructura
 
 | Archivo | Para qué sirve |
