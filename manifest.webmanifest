@@ -1,0 +1,16 @@
+{
+  "name": "ERUPCIÓN · Campamento",
+  "short_name": "ERUPCIÓN",
+  "description": "Puntos, equipos, juegos y ceremonia del campamento ERUPCIÓN. Funciona sin internet.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0605",
+  "theme_color": "#1b0f0a",
+  "lang": "es",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
